@@ -1,41 +1,25 @@
-import React, { useEffect, useState } from 'react';
-import { getStock, StockData } from '../firebase';
+import React from 'react';
+import { useData } from '../contexts/DataContext';
 import { BigBagIcon } from './BigBagIcon';
 
 interface FlourStockViewProps {
   onBack: () => void;
 }
 
-const BAG_WEIGHT = 1200; // 1 Big Bag = 1200 kg
+const BAG_WEIGHT = 1200;
 
 export const FlourStockView: React.FC<FlourStockViewProps> = ({ onBack }) => {
-  const [loading, setLoading] = useState(true);
-  const [stock, setStock] = useState<StockData>({ common: 0, special: 0, whole: 0, glue: 0 });
-
-  useEffect(() => {
-    loadStock();
-  }, []);
-
-  const loadStock = async () => {
-    setLoading(true);
-    const data = await getStock();
-    if (data) {
-      setStock(data);
-    }
-    setLoading(false);
-  };
+  const { stock, loadingStock } = useData();
 
   const calculateWeight = (bags: number) => bags * BAG_WEIGHT;
   const formatWeight = (weight: number) => weight.toLocaleString('pt-BR');
 
-  // Formatação de Data e Hora simplificada
   const formatLastUpdate = (timestamp: any) => {
     if (!timestamp || !timestamp.toDate) return null;
     try {
         const date = timestamp.toDate();
         const timeStr = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
         const dateStr = date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-        // Formato simplificado: Apenas Hora e Data (ex: 14:37 - 15/12/2025)
         return `${timeStr} - ${dateStr}`;
     } catch (e) {
         return null;
@@ -50,127 +34,119 @@ export const FlourStockView: React.FC<FlourStockViewProps> = ({ onBack }) => {
     calculateWeight(stock.whole) + 
     calculateWeight(stock.glue);
 
-  // Componente de Card Individual
+  // Clean Stock Card - Colored background based on flour type
   const StockCard = ({ 
     label, 
     bags, 
     colorClass, 
-    bgClass, 
-    iconColor 
-  }: { label: string, bags: number, colorClass: string, bgClass: string, iconColor: string }) => (
-    <div className={`p-5 rounded-3xl shadow-sm border border-slate-100 flex items-center justify-between ${bgClass} transition-transform active:scale-[0.99]`}>
+    iconColor,
+    bgClass
+  }: { label: string, bags: number, colorClass: string, iconColor: string, bgClass: string }) => (
+    <div className={`p-5 rounded-2xl shadow-sm border border-slate-200 ${bgClass} flex items-center justify-between transition-transform active:scale-[0.99]`}>
       <div className="flex items-center gap-4">
-        <div className={`p-3 rounded-2xl bg-white shadow-sm ${colorClass}`}>
+        <div className="p-3 rounded-xl bg-white/60 border border-white/50 backdrop-blur-sm">
            <BigBagIcon className="w-8 h-8" color={iconColor} />
         </div>
         <div>
-          <h3 className={`text-xs font-bold uppercase tracking-wider mb-1 ${colorClass.replace('text-', 'text-opacity-80 ')}`}>{label}</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider mb-1 text-slate-600">{label}</h3>
           <div className="flex items-baseline gap-1">
              <span className={`text-2xl font-black ${colorClass}`}>{bags}</span>
-             <span className="text-[10px] font-bold text-slate-400 uppercase">Big Bags</span>
+             <span className="text-[10px] font-bold text-slate-500 uppercase">Begs</span>
           </div>
         </div>
       </div>
       <div className="text-right">
-         <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-0.5">Peso Aprox.</p>
-         <p className={`text-lg font-black ${colorClass}`}>≈ {formatWeight(calculateWeight(bags))} kg</p>
+         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-0.5">Peso Aprox.</p>
+         <p className="text-lg font-bold text-slate-800 flex items-baseline justify-end gap-1">
+            {formatWeight(calculateWeight(bags))}
+            <span className="text-xs text-slate-500 font-medium">kg</span>
+         </p>
       </div>
     </div>
   );
 
   return (
-    <div className="w-full px-4 pb-8 animate-fadeIn">
+    <div className="w-full px-4 pb-8 animate-fadeIn font-inter">
       {/* Header */}
-      <div className="flex items-center mb-6 pt-2">
-        <button 
-          onClick={onBack}
-          className="mr-4 p-3 bg-white shadow-md shadow-slate-200/50 border border-slate-100 rounded-2xl text-slate-600 hover:bg-slate-50 transition-all active:scale-95"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-        <div>
-           <h2 className="text-3xl font-black text-[#3b4e8d] uppercase tracking-tighter">Farinha</h2>
-           <p className="text-xs text-slate-400 font-bold tracking-widest uppercase">Estoque armazenado</p>
+      <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center">
+          <button 
+            onClick={onBack}
+            className="p-3 mr-4 text-slate-500 hover:text-slate-800 transition-colors bg-white rounded-xl border border-slate-200 shadow-sm active:scale-95"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div>
+            <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Farinha</h2>
+            <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Estoque Atual</p>
+          </div>
         </div>
+        
+        {!loadingStock && (
+            <div className="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-sm">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                <span className="text-[9px] font-bold text-slate-600 uppercase tracking-widest">ONLINE</span>
+            </div>
+        )}
       </div>
 
-      {loading ? (
+      {loadingStock ? (
         <div className="flex flex-col items-center py-20 text-slate-400">
-           <div className="w-10 h-10 border-4 border-slate-200 border-t-[#3b4e8d] rounded-full animate-spin mb-4"></div>
-           <span className="text-xs font-bold uppercase tracking-widest">Carregando estoque...</span>
+           <div className="w-8 h-8 border-4 border-slate-200 border-t-[#3b4e8d] rounded-full animate-spin mb-4"></div>
+           <span className="text-xs font-bold uppercase tracking-widest">Sincronizando...</span>
         </div>
       ) : (
         <div className="space-y-4">
           
-          {/* Badge de Última Atualização */}
-          {lastUpdateText ? (
-            <div className="mb-6 bg-blue-50/80 border border-blue-200/60 rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-sm animate-fadeIn backdrop-blur-sm">
-                <div className="flex items-center gap-2 mb-1 opacity-70">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-[#3b4e8d]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span className="text-[10px] font-bold text-[#3b4e8d] uppercase tracking-widest">Status da Informação</span>
-                </div>
-                <p className="text-[#3b4e8d] font-black text-2xl tracking-tight leading-none mt-1">
+          {lastUpdateText && (
+            <div className="mb-6 bg-slate-100/50 border border-slate-200 rounded-xl p-3 flex flex-col items-center justify-center text-center">
+                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Última Atualização</span>
+                <p className="text-slate-600 font-bold text-sm">
                     {lastUpdateText}
                 </p>
             </div>
-          ) : (
-            <div className="mb-6 bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
-                 <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Data de atualização não disponível</p>
-            </div>
           )}
 
-          {/* Card Especial (Azul) */}
           <StockCard 
-            label="Especial Tipo 1" 
-            bags={stock.special} 
-            colorClass="text-blue-700" 
-            bgClass="bg-blue-50" 
-            iconColor="#1d4ed8"
+             label="Especial Tipo 1" 
+             bags={stock.special} 
+             colorClass="text-blue-700" 
+             iconColor="#2563EB" 
+             bgClass="bg-blue-50"
+          />
+          <StockCard 
+             label="Comum Tipo 2" 
+             bags={stock.common} 
+             colorClass="text-emerald-700" 
+             iconColor="#10B981" 
+             bgClass="bg-emerald-50"
+          />
+          <StockCard 
+             label="Inteira Tipo 3" 
+             bags={stock.whole} 
+             colorClass="text-red-700" 
+             iconColor="#DC2626" 
+             bgClass="bg-red-50"
+          />
+          <StockCard 
+             label="Cola" 
+             bags={stock.glue} 
+             colorClass="text-slate-800" 
+             iconColor="#171717" 
+             bgClass="bg-slate-100"
           />
 
-          {/* Card Comum (Verde) */}
-          <StockCard 
-            label="Comum Tipo 2" 
-            bags={stock.common} 
-            colorClass="text-emerald-700" 
-            bgClass="bg-emerald-50" 
-            iconColor="#047857"
-          />
-
-          {/* Card Inteira (Amarelo) */}
-          <StockCard 
-            label="Inteira Tipo 3" 
-            bags={stock.whole} 
-            colorClass="text-amber-700" 
-            bgClass="bg-amber-50" 
-            iconColor="#b45309"
-          />
-
-          {/* Card Cola (Roxo) */}
-          <StockCard 
-            label="Cola" 
-            bags={stock.glue} 
-            colorClass="text-purple-700" 
-            bgClass="bg-purple-50" 
-            iconColor="#7e22ce"
-          />
-
-          {/* Resumo Geral */}
-          <div className="mt-8 bg-slate-800 rounded-[2rem] p-6 text-center shadow-xl relative overflow-hidden group">
-             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 via-emerald-500 to-purple-500"></div>
-             {/* Efeito de brilho sutil */}
-             <div className="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-10 transition-opacity"></div>
-             
-             <p className="text-slate-400 text-xs font-bold uppercase tracking-widest mb-2">Peso total de farinhas em estoque</p>
-             <div className="flex flex-col items-center justify-center">
-                <span className="text-4xl font-black text-white tracking-tighter">
-                   ≈ {formatWeight(totalWeight)}
+          <div className="mt-8 bg-slate-800 rounded-2xl p-6 text-center shadow-lg relative overflow-hidden">
+             <div className="flex flex-col items-center justify-center relative z-10">
+                <span className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-1">Total em Farinha</span>
+                <span className="text-3xl font-black text-white tracking-tight flex items-baseline gap-2">
+                   {formatWeight(totalWeight)} <span className="text-base font-normal text-slate-500">kg</span>
                 </span>
-                <span className="text-sm font-bold text-slate-500 mt-1">kg de farinha</span>
              </div>
           </div>
 

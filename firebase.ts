@@ -1,9 +1,23 @@
 import { initializeApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
-import { getFirestore, collection, addDoc, query, where, orderBy, getDocs, Timestamp, doc, setDoc, getDoc, enableIndexedDbPersistence, initializeFirestore, CACHE_SIZE_UNLIMITED } from "firebase/firestore";
+import { 
+  getFirestore, 
+  collection, 
+  addDoc, 
+  query, 
+  where, 
+  orderBy, 
+  limit,
+  Timestamp, 
+  doc, 
+  setDoc, 
+  initializeFirestore, 
+  persistentLocalCache, 
+  persistentMultipleTabManager,
+  onSnapshot 
+} from "firebase/firestore";
 
 // --- CONFIGURAÇÃO PROJETO MOCCA (OFICIAL) ---
-// Chaves fornecidas para o projeto mocca-62337
 const firebaseConfig = {
   apiKey: "AIzaSyBjWF7a0TR7cYzYELSgFt4Qv8m8Nj_rowY",
   authDomain: "mocca-62337.firebaseapp.com",
@@ -17,8 +31,7 @@ const firebaseConfig = {
 // Inicialização do App
 const app = initializeApp(firebaseConfig);
 
-// Inicialização do Analytics (Opcional, mas incluído conforme solicitado)
-// Nota: Em ambientes nativos restritos, o analytics pode falhar silenciosamente, o que é normal.
+// Inicialização do Analytics (Opcional)
 let analytics;
 try {
   analytics = getAnalytics(app);
@@ -26,40 +39,31 @@ try {
   console.log("Analytics não inicializado (ambiente local ou restrito).");
 }
 
-// Inicializa o Firestore com suporte a Cache Offline (CRITICO PARA APK MOBILE)
-// Isso força o app a guardar dados no celular quando sem internet
+// --- INICIALIZAÇÃO DO FIRESTORE (SEM AUTH) ---
+// Configuração moderna de Cache Persistente (Offline)
 const db = initializeFirestore(app, {
-  cacheSizeBytes: CACHE_SIZE_UNLIMITED
-});
-
-// Tenta habilitar a persistência offline (funciona no Android/Chrome)
-enableIndexedDbPersistence(db).catch((err) => {
-  if (err.code == 'failed-precondition') {
-      console.warn('Persistência falhou: Múltiplas abas abertas.');
-  } else if (err.code == 'unimplemented') {
-      console.warn('Navegador não suporta persistência offline.');
-  }
+  localCache: persistentLocalCache({
+    tabManager: persistentMultipleTabManager()
+  })
 });
 
 export { db, analytics };
 
 export interface SavedExtraction {
   id?: string;
-  flour: number; // Total de farinha (soma)
+  flour: number;
   bran: number;
   yieldPercentage: number;
   date: Timestamp;
   userId: string;
-  // Novos campos opcionais (para detalhamento)
   flourCommon?: number;
   flourSpecial?: number;
   flourWhole?: number;
   flourGlue?: number;
 }
 
-// Interface para Estoque
 export interface StockData {
-  common: number; // Quantidade de Bags
+  common: number;
   special: number;
   whole: number;
   glue: number;
@@ -69,9 +73,9 @@ export interface StockData {
 // ID COMPARTILHADO: Todos os trabalhadores usam este ID no banco
 const SHARED_TEAM_ID = "EQUIPE_MOCCA_GERAL";
 
-// Funções de Serviço
+// --- FUNÇÕES DE SERVIÇO ---
 
-// 1. Salvar Extração (Modo Compartilhado)
+// 1. Salvar Extração
 interface SaveData {
   flourTotal: number;
   bran: number;
@@ -86,13 +90,13 @@ interface SaveData {
 
 export const saveExtraction = async (data: SaveData) => {
   try {
+    // Permite salvar mesmo offline (vai para o cache e sincroniza depois)
     await addDoc(collection(db, "extractions"), {
-      userId: SHARED_TEAM_ID, // ID Único para todos
-      flour: data.flourTotal, // Mantém compatibilidade com visualização antiga
+      userId: SHARED_TEAM_ID,
+      flour: data.flourTotal,
       bran: data.bran,
       yieldPercentage: data.yieldPercentage,
       date: Timestamp.now(),
-      // Salva o detalhamento
       flourCommon: data.breakdown.common,
       flourSpecial: data.breakdown.special,
       flourWhole: data.breakdown.whole,
@@ -101,37 +105,44 @@ export const saveExtraction = async (data: SaveData) => {
     return true;
   } catch (error) {
     console.error("Erro ao salvar:", error);
+    // Se o erro for de permissão ou rede crítica
     return false;
   }
 };
 
-// 2. Buscar Histórico (Modo Compartilhado)
-export const getHistory = async (): Promise<SavedExtraction[]> => {
-  try {
-    const q = query(
-      collection(db, "extractions"), 
-      where("userId", "==", SHARED_TEAM_ID), // Busca apenas dados da equipe
-      orderBy("date", "desc")
-    );
-    
-    const querySnapshot = await getDocs(q);
+// 2. Buscar Histórico (EM TEMPO REAL)
+export const subscribeToHistory = (
+  onUpdate: (data: SavedExtraction[]) => void,
+  onError?: (error: any) => void
+) => {
+  // CORREÇÃO CRÍTICA: Removemos 'where("userId")' para evitar erro de "Missing Index" no Firestore.
+  // Como o ID é hardcoded para todos, filtrar por 'date' é suficiente e usa o índice padrão.
+  // A filtragem por ID é feita no cliente para garantir segurança dos dados exibidos.
+  const q = query(
+    collection(db, "extractions"), 
+    orderBy("date", "desc"),
+    limit(50) 
+  );
+
+  return onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
     const history: SavedExtraction[] = [];
-    
-    querySnapshot.forEach((doc) => {
-      history.push({ id: doc.id, ...doc.data() } as SavedExtraction);
+    snapshot.forEach((doc) => {
+      const data = doc.data();
+      // Filtro Client-Side para garantir consistência
+      if (data.userId === SHARED_TEAM_ID) {
+         history.push({ id: doc.id, ...data } as SavedExtraction);
+      }
     });
-    
-    return history;
-  } catch (error: any) {
-    console.error("Erro ao buscar histórico:", error);
-    return [];
-  }
+    onUpdate(history);
+  }, (error) => {
+    console.error("Erro no listener de histórico:", error);
+    if (onError) onError(error);
+  });
 };
 
-// 3. Gestão de Estoque (Singleton - Um registro por equipe)
+// 3. Gestão de Estoque (EM TEMPO REAL)
 export const saveStock = async (data: StockData) => {
   try {
-    // Usa setDoc com o ID fixo da equipe para sempre atualizar o mesmo registro
     await setDoc(doc(db, "stock", SHARED_TEAM_ID), {
       ...data,
       updatedAt: Timestamp.now(),
@@ -144,28 +155,28 @@ export const saveStock = async (data: StockData) => {
   }
 };
 
-export const getStock = async (): Promise<StockData | null> => {
-  try {
-    const docRef = doc(db, "stock", SHARED_TEAM_ID);
-    const docSnap = await getDoc(docRef);
-
+// Listener em Tempo Real para o Estoque
+export const subscribeToStock = (
+  onUpdate: (data: StockData) => void,
+  onError?: (error: any) => void
+) => {
+  const docRef = doc(db, "stock", SHARED_TEAM_ID);
+  
+  return onSnapshot(docRef, { includeMetadataChanges: true }, (docSnap) => {
     if (docSnap.exists()) {
-      return docSnap.data() as StockData;
+      const data = docSnap.data() as StockData;
+      console.log("📦 Estoque atualizado:", data);
+      onUpdate(data);
     } else {
-      // Retorna zerado se não existir ainda
-      return { common: 0, special: 0, whole: 0, glue: 0 };
+      onUpdate({ common: 0, special: 0, whole: 0, glue: 0 });
     }
-  } catch (error) {
-    console.error("Erro ao buscar estoque:", error);
-    return null;
-  }
+  }, (error) => {
+    console.error("Erro no listener de estoque:", error);
+    if (onError) onError(error);
+  });
 };
 
-// Helper de compatibilidade
 export const isFirebaseReady = () => true;
-
-// Funções legadas (mantidas para evitar erros de importação)
 export const saveFirebaseConfiguration = (config: string) => true;
 export const resetFirebaseConfiguration = () => {};
-// Mock do Google Auth para compatibilidade de tipos se necessário
 export const signInWithGoogle = async () => null;

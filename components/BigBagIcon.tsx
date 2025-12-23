@@ -3,7 +3,7 @@ import React from 'react';
 interface BigBagIconProps {
   className?: string;
   color?: string;
-  withEditBadge?: boolean; // Novo p/ adicionar o lápis
+  withEditBadge?: boolean;
 }
 
 export const BigBagIcon: React.FC<BigBagIconProps> = ({ className = "w-10 h-10", color = "currentColor", withEditBadge = false }) => {
@@ -19,19 +19,15 @@ export const BigBagIcon: React.FC<BigBagIconProps> = ({ className = "w-10 h-10",
         strokeLinejoin="round" 
         className={className}
       >
-        {/* Alças superiores (Loops) */}
-        <path d="M7 4C7 2.5 8 2 9 2C10 2 10.5 3 10.5 5" />
-        <path d="M13.5 5C13.5 3 14 2 15 2C16 2 17 2.5 17 4" />
-        <path d="M4 7C4 5 5 4 6 4" /> 
-        <path d="M20 7C20 5 19 4 18 4" />
-
-        {/* Corpo do Big Bag (Cúbico) */}
-        <path d="M4 7H20L19.5 20C19.5 20.8 19 21.5 18 21.5H6C5 21.5 4.5 20.8 4.5 20L4 7Z" />
+        {/* Alças do Big Bag */}
+        <path d="M9 6V4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v2" />
         
-        {/* Detalhes de costura/volume */}
-        <path d="M4 7L8 9L20 7" strokeOpacity="0.5" />
-        <path d="M8 9V21" strokeOpacity="0.5" />
-        <path d="M12 9V14" strokeOpacity="0.3" />
+        {/* Corpo do Saco */}
+        <path d="M6 6h12l1 14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l1 -14Z" />
+        
+        {/* Detalhe de costura/dobra para dar volume */}
+        <path d="M6 10h12" strokeDasharray="2 2" opacity="0.5" />
+        <path d="M9 16l2 2l4 -4" opacity="0.2" />
       </svg>
       
       {/* Badge de Edição (Lápis) se solicitado */}

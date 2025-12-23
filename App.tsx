@@ -1,14 +1,15 @@
-import React, { useState, useEffect, Suspense, lazy, ErrorInfo, ReactNode, Component } from 'react';
+import React, { useState, useEffect, ErrorInfo, ReactNode } from 'react';
 import { Logo } from './components/Logo';
 import { SplashScreen } from './components/SplashScreen';
 import { LoginScreen } from './components/LoginScreen';
+import { DataProvider } from './contexts/DataContext';
 
-// --- Lazy Load dos Componentes Pesados ---
-const Calculator = lazy(() => import('./components/Calculator').then(module => ({ default: module.Calculator })));
-const HistoryView = lazy(() => import('./components/HistoryView').then(module => ({ default: module.HistoryView })));
-const HomeMenu = lazy(() => import('./components/HomeMenu').then(module => ({ default: module.HomeMenu })));
-const FlourStockView = lazy(() => import('./components/FlourStockView').then(module => ({ default: module.FlourStockView })));
-const FlourStockControl = lazy(() => import('./components/FlourStockControl').then(module => ({ default: module.FlourStockControl })));
+// --- Importação Direta (Eager Loading) para Navegação Instantânea ---
+import { Calculator } from './components/Calculator';
+import { HistoryView } from './components/HistoryView';
+import { HomeMenu } from './components/HomeMenu';
+import { FlourStockView } from './components/FlourStockView';
+import { FlourStockControl } from './components/FlourStockControl';
 
 // --- Error Boundary ---
 interface ErrorBoundaryProps {
@@ -19,8 +20,11 @@ interface ErrorBoundaryState {
   error: Error | null;
 }
 
-class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { hasError: false, error: null };
+class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  public state: ErrorBoundaryState = {
+    hasError: false,
+    error: null
+  };
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { hasError: true, error };
@@ -54,14 +58,6 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 }
 
-// --- Loading Spinner ---
-const LoadingView = () => (
-  <div className="flex flex-col items-center justify-center h-full min-h-[400px] w-full animate-fadeIn">
-     <div className="w-10 h-10 border-4 border-slate-200 border-t-[#3b4e8d] rounded-full animate-spin mb-4"></div>
-     <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest">Carregando módulo...</p>
-  </div>
-);
-
 type ViewState = 'menu' | 'calculator' | 'history' | 'stock-view' | 'stock-control';
 
 const App: React.FC = () => {
@@ -70,41 +66,69 @@ const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<ViewState>('menu');
   const [showSplash, setShowSplash] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   useEffect(() => {
+    // --- 1. Definições de Handlers (Antes de usar) ---
+    
+    // Handler do botão voltar do Android/Navegador
+    const handlePopState = (event: PopStateEvent) => {
+      if (currentView !== 'menu') {
+         setCurrentView('menu');
+      }
+    };
+
+    // Handlers de Conexão
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    // --- 2. Lógica de Inicialização ---
+
+    // Splash Timer
     const splashTimer = setTimeout(() => {
       setShowSplash(false);
     }, 2500);
 
-    const handleBeforeInstallPrompt = (e: any) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-      setShowInstallBtn(true);
-    };
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
+    // Session Auth
     const sessionAuth = sessionStorage.getItem('mocca_auth');
     if (sessionAuth === 'true') {
       setIsAuthenticated(true);
     }
 
-    // --- Lógica do Botão Voltar (Android Nativo) ---
-    // Quando usamos Capacitor ou Webview, o botão voltar do celular dispara 'popstate'
-    const handlePopState = (event: PopStateEvent) => {
-      // Se voltarmos no histórico e não estivermos no menu, forçamos o menu
-      // Isso impede que o app feche acidentalmente se houver histórico de navegação
-      if (currentView !== 'menu') {
-         setCurrentView('menu');
-      }
-    };
-    window.addEventListener('popstate', handlePopState);
+    // --- 3. Registro de Eventos ---
     
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    // --- 4. PWA Install Prompt (Apenas se não for Standalone/APK) ---
+    let handleBeforeInstallPrompt: ((e: any) => void) | null = null;
+    
+    // Verificação robusta para Capacitor (APK) ou modo Standalone (iOS/Android Web)
+    const isCapacitor = (window as any).Capacitor !== undefined;
+    const isStandalone = isCapacitor || window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone;
+    
+    if (!isStandalone) {
+        handleBeforeInstallPrompt = (e: any) => {
+          e.preventDefault();
+          setDeferredPrompt(e);
+          setShowInstallBtn(true);
+        };
+        window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    }
+
+    // --- 5. Cleanup Function ---
     return () => {
-      clearTimeout(splashTimer);
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('popstate', handlePopState);
+        clearTimeout(splashTimer);
+        window.removeEventListener('popstate', handlePopState);
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('offline', handleOffline);
+        
+        if (handleBeforeInstallPrompt) {
+            window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+        }
     };
-  }, [currentView]); // Dependência atualizada para ler o estado correto
+  }, [currentView]);
 
   const handleInstallClick = async () => {
     if (!deferredPrompt) return;
@@ -123,17 +147,13 @@ const App: React.FC = () => {
   };
 
   const handleNavigate = (view: ViewState) => {
-    // Adiciona um estado no histórico para que o botão voltar funcione
     window.history.pushState({ view }, "", "");
     setCurrentView(view);
   };
 
   const handleBack = () => {
-    // Ao clicar no botão voltar da UI, também voltamos o histórico do navegador
     if (currentView !== 'menu') {
         window.history.back();
-        // O listener 'popstate' cuidará de setar a view, 
-        // mas setamos manualmente aqui para garantir resposta instantânea
         setCurrentView('menu'); 
     }
   };
@@ -144,24 +164,18 @@ const App: React.FC = () => {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-slate-200 flex flex-col items-center justify-center pt-4 pb-4 px-4">
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center pt-4 pb-4 px-4">
          <div className="w-full max-w-md mx-auto">
              <LoginScreen onLogin={handleLogin} />
          </div>
-         <p className="text-center text-slate-400 text-xs mt-6 mb-safe fixed bottom-4 font-bold">
-           &copy; {new Date().getFullYear()} Mocca Moinho Comercial
-         </p>
       </div>
     );
   }
 
-  // Conteúdo Principal com Lazy Loading
   const renderContent = () => {
     const SafeRender = (Component: React.ElementType) => (
       <ErrorBoundary>
-        <Suspense fallback={<LoadingView />}>
-           <Component onBack={handleBack} onNavigate={handleNavigate} />
-        </Suspense>
+         <Component onBack={handleBack} onNavigate={handleNavigate} />
       </ErrorBoundary>
     );
 
@@ -181,61 +195,70 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-200 flex flex-col items-center justify-start pt-4 pb-4 px-4 sm:justify-center animate-fadeIn">
-      
-      <div className="w-full max-w-md mx-auto">
-        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden relative min-h-[85vh] flex flex-col border border-white/50">
-            
-            <div className="absolute top-4 right-4 z-10 flex gap-2">
-               {showInstallBtn && (
-                 <button
-                    onClick={handleInstallClick}
-                    className="p-2 bg-blue-600 text-white rounded-full shadow-lg animate-bounce"
-                    aria-label="Instalar App"
-                 >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                 </button>
-               )}
-            </div>
-
-            <div className="pt-8 px-8 shrink-0">
-                 <Logo />
-            </div>
-            
-            <div className="flex-grow">
-               {renderContent()}
-            </div>
-        </div>
+    <DataProvider>
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-start pt-4 pb-4 px-4 sm:justify-center animate-fadeIn font-inter text-slate-800">
         
-        {showInstallBtn && (
-          <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-slate-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] z-50 flex items-center justify-between md:hidden animate-fadeIn">
-            <div className="flex items-center gap-3">
-               <div className="bg-[#3b4e8d] p-2 rounded-lg">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                  </svg>
-               </div>
-               <div className="text-sm">
-                  <p className="font-bold text-slate-800">Instalar Mocca App</p>
-                  <p className="text-xs text-slate-500">Adicione à sua tela inicial</p>
-               </div>
-            </div>
-            <button
-                onClick={handleInstallClick}
-                className="bg-[#3b4e8d] text-white text-sm font-bold py-2 px-4 rounded-lg"
-            >
-                INSTALAR
-            </button>
-          </div>
+        {!isOnline && (
+           <div className="fixed top-0 left-0 right-0 bg-red-500 text-white text-xs font-bold text-center py-2 z-50 shadow-md animate-fadeIn">
+              ⚠️ SEM INTERNET - MODO OFFLINE (NÃO SALVA NA NUVEM)
+           </div>
         )}
 
-        <p className="text-center text-slate-400 text-xs mt-6 mb-safe pb-2 font-bold">
-          &copy; {new Date().getFullYear()} Mocca Moinho Comercial
-        </p>
+        <div className={`w-full max-w-md mx-auto ${!isOnline ? 'mt-6' : ''}`}>
+          {/* Main App Container - Uniform Background */}
+          <div className="bg-slate-50 rounded-3xl shadow-xl overflow-hidden relative min-h-[85vh] flex flex-col border border-slate-200/60">
+              
+              <div className="absolute top-4 right-4 z-10 flex gap-2">
+                 {showInstallBtn && (
+                   <button
+                      onClick={handleInstallClick}
+                      className="p-2 bg-[#3b4e8d] text-white rounded-full shadow-lg animate-bounce"
+                      aria-label="Instalar App"
+                   >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                      </svg>
+                   </button>
+                 )}
+              </div>
+
+              <div className="pt-8 px-8 shrink-0 bg-slate-50">
+                   <Logo />
+              </div>
+              
+              <div className="flex-grow bg-slate-50">
+                 {renderContent()}
+              </div>
+          </div>
+          
+          {showInstallBtn && (
+            <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-slate-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] z-50 flex items-center justify-between md:hidden animate-fadeIn">
+              <div className="flex items-center gap-3">
+                 <div className="bg-[#3b4e8d] p-2 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                 </div>
+                 <div className="text-sm">
+                    <p className="font-bold text-slate-800">Instalar Mocca App</p>
+                    <p className="text-xs text-slate-500">Adicione à sua tela inicial</p>
+                 </div>
+              </div>
+              <button
+                  onClick={handleInstallClick}
+                  className="bg-[#3b4e8d] text-white text-sm font-bold py-2 px-4 rounded-lg"
+              >
+                  INSTALAR
+              </button>
+            </div>
+          )}
+
+          <p className="text-center text-slate-400 text-[10px] mt-6 mb-safe pb-2 font-medium tracking-wide">
+            &copy; {new Date().getFullYear()} MOCCA MOINHO COMERCIAL
+          </p>
+        </div>
       </div>
-    </div>
+    </DataProvider>
   );
 };
 

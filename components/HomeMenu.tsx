@@ -6,106 +6,94 @@ interface HomeMenuProps {
 }
 
 export const HomeMenu: React.FC<HomeMenuProps> = ({ onNavigate }) => {
+  
+  // Reusable Card Component for Uniformity
+  const MenuCard = ({ 
+    onClick, 
+    icon, 
+    title, 
+    subtitle 
+  }: { 
+    onClick: () => void, 
+    icon: React.ReactNode, 
+    title: string, 
+    subtitle: string 
+  }) => (
+    <button 
+      onClick={onClick}
+      className="w-full bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between group active:scale-[0.98] transition-all duration-200 hover:border-slate-300 hover:shadow-md"
+    >
+      <div className="flex items-center gap-5">
+        <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-600 transition-colors group-hover:text-[#3b4e8d] group-hover:border-blue-100 group-hover:bg-blue-50">
+           {icon}
+        </div>
+        <div className="text-left">
+          <h3 className="text-lg font-bold text-slate-800 group-hover:text-[#3b4e8d] transition-colors leading-tight mb-0.5">{title}</h3>
+          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{subtitle}</p>
+        </div>
+      </div>
+      <div className="text-slate-300 group-hover:translate-x-1 transition-transform group-hover:text-[#3b4e8d]">
+         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+         </svg>
+      </div>
+    </button>
+  );
+
   return (
     <div className="w-full px-6 pb-8 animate-fadeIn flex flex-col items-center">
       
-      <div className="text-center mb-8 mt-2">
-        <h2 className="text-slate-500 font-bold uppercase tracking-widest text-xs mb-1">Bem-vindo ao</h2>
-        <h1 className="text-2xl font-black text-[#3b4e8d]">Controle de Rendimento</h1>
+      <div className="text-center mb-8 mt-4">
+        <h2 className="text-slate-400 font-bold uppercase tracking-widest text-[10px] mb-2">Painel de Controle</h2>
+        <h1 className="text-xl font-black text-slate-800 tracking-tight">MOINHO COMERCIAL</h1>
       </div>
 
-      <div className="w-full space-y-5">
+      <div className="w-full space-y-4">
         
-        {/* Card: Calcular */}
-        <button 
-          onClick={() => onNavigate('calculator')}
-          className="w-full bg-white p-6 rounded-[2rem] shadow-xl shadow-blue-900/5 border border-slate-100 flex items-center justify-between group active:scale-[0.98] transition-all duration-300 hover:border-blue-200 hover:shadow-2xl hover:shadow-blue-900/10"
-        >
-          <div className="flex items-center gap-5">
-            <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300 group-hover:scale-110 shadow-sm">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-              </svg>
-            </div>
-            <div className="text-left">
-              <h3 className="text-xl font-black text-slate-800 group-hover:text-blue-700 transition-colors">NOVA EXTRAÇÃO</h3>
-              <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Calcular rendimento</p>
-            </div>
-          </div>
-          <div className="text-slate-300 group-hover:translate-x-1 transition-transform group-hover:text-blue-400">
-             <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-             </svg>
-          </div>
-        </button>
-
-        {/* Card: Histórico -> Extração */}
-        <button 
-          onClick={() => onNavigate('history')}
-          className="w-full bg-white p-6 rounded-[2rem] shadow-xl shadow-blue-900/5 border border-slate-100 flex items-center justify-between group active:scale-[0.98] transition-all duration-300 hover:border-indigo-200 hover:shadow-2xl hover:shadow-indigo-900/10"
-        >
-          <div className="flex items-center gap-5">
-            <div className="w-16 h-16 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-300 group-hover:scale-110 shadow-sm">
-               <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-               </svg>
-            </div>
-            <div className="text-left">
-              <h3 className="text-xl font-black text-slate-800 group-hover:text-indigo-700 transition-colors">EXTRAÇÃO</h3>
-              <p className="text-xs text-slate-400 font-bold uppercase tracking-wider">Histórico de Rendimento</p>
-            </div>
-          </div>
-          <div className="text-slate-300 group-hover:translate-x-1 transition-transform group-hover:text-indigo-400">
-             <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-             </svg>
-          </div>
-        </button>
-
-        {/* Separator */}
-        <div className="w-full border-t border-slate-200/60 my-2"></div>
-
-        {/* Card: Farinha (Visualização) */}
-        <button 
+        {/* 1. Farinha View - Icon: Wheat/Bag (BigBagIcon) */}
+        <MenuCard 
           onClick={() => onNavigate('stock-view')}
-          className="w-full bg-slate-50 p-5 rounded-[2rem] shadow-sm border border-slate-200 flex items-center justify-between group active:scale-[0.98] transition-all duration-300 hover:bg-white hover:border-emerald-200 hover:shadow-lg hover:shadow-emerald-900/5 hover:scale-[1.01]"
-        >
-          <div className="flex items-center gap-5">
-            <div className="w-14 h-14 rounded-2xl bg-white border border-slate-100 flex items-center justify-center text-slate-500 group-hover:text-emerald-600 group-hover:border-emerald-100 group-hover:bg-emerald-50 transition-all duration-300 group-hover:scale-110">
-               <BigBagIcon className="w-7 h-7" />
-            </div>
-            <div className="text-left">
-              <h3 className="text-lg font-black text-slate-700 group-hover:text-emerald-700 transition-colors">FARINHA</h3>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider group-hover:text-emerald-400/80 transition-colors">Estoque armazenado</p>
-            </div>
-          </div>
-          <div className="text-slate-300 group-hover:translate-x-1 transition-transform group-hover:text-emerald-400">
-             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-             </svg>
-          </div>
-        </button>
+          title="FARINHA"
+          subtitle="Visualizar estoque"
+          icon={<BigBagIcon className="w-7 h-7" />}
+        />
 
-        {/* Card: Farinha Controle (Edição) */}
-        <button 
+        {/* 2. Histórico -> Renomeado para EXTRAÇÃO - Icon: Chart */}
+        <MenuCard 
+          onClick={() => onNavigate('history')}
+          title="EXTRAÇÃO"
+          subtitle="Registros de produção"
+          icon={
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+          }
+        />
+
+        {/* 3. Farinha Control -> Renomeado para FARINHA CONTROLE - Icon: Box/Inventory */}
+        <MenuCard 
           onClick={() => onNavigate('stock-control')}
-          className="w-full bg-slate-50 p-5 rounded-[2rem] shadow-sm border border-slate-200 flex items-center justify-between group active:scale-[0.98] transition-all duration-300 hover:bg-white hover:border-[#3b4e8d] hover:shadow-lg hover:shadow-blue-900/5 hover:scale-[1.01]"
-        >
-          <div className="flex items-center gap-5">
-            <div className="w-14 h-14 rounded-2xl bg-white border border-slate-100 flex items-center justify-center text-slate-500 group-hover:text-[#3b4e8d] group-hover:border-blue-100 group-hover:bg-blue-50 transition-all duration-300 group-hover:scale-110">
-               <BigBagIcon className="w-7 h-7" withEditBadge={true} />
-            </div>
-            <div className="text-left">
-              <h3 className="text-lg font-black text-slate-700 group-hover:text-[#3b4e8d] transition-colors">FARINHA CONTROLE</h3>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider group-hover:text-blue-400/80 transition-colors">Estoque e controle</p>
-            </div>
-          </div>
-          <div className="text-slate-300 group-hover:translate-x-1 transition-transform group-hover:text-[#3b4e8d]">
-             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-             </svg>
-          </div>
-        </button>
+          title="FARINHA CONTROLE"
+          subtitle="Atualizar contagem"
+          icon={
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+            </svg>
+          }
+        />
+
+        {/* 4. Nova Extração - Icon: Gear/Factory */}
+        <MenuCard 
+          onClick={() => onNavigate('calculator')}
+          title="NOVA EXTRAÇÃO"
+          subtitle="Calcular rendimento"
+          icon={
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          }
+        />
 
       </div>
     </div>
